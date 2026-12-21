@@ -1,122 +1,75 @@
-# Bài tập Tuần 11: Tìm hiểu WebSocket & Xây dựng Chức năng Chat Hỗ trợ Khách hàng với Spring Boot
+# Bài Tập Tuần 11 — Tìm hiểu WebSocket & Xây dựng Chức năng Chat Hỗ trợ Khách hàng (Phát triển từ LTWs10)
 
-- **Sinh viên thực hiện:** Võ Công Danh (MSSV: `24110010`)
-- **Môn học:** Lập trình Web (`WEPR330479`)
-- **Công nghệ:** Java 21, Spring Boot 4.2.0, Spring WebSocket (STOMP + SockJS), HTML/CSS/JavaScript
+- **Sinh viên:** Võ Công Danh
+- **MSSV:** 24110010
+- **Nền tảng kế thừa từ Tuần 10:** Spring Boot 4.2.0, Spring Security 7, Nimbus JOSE + JWT (Access/Refresh/Revoke Token), SQL Server (`webst10`), Thymeleaf.
+- **Phần mở rộng Tuần 11:** Tìm hiểu cơ chế hoạt động của **WebSocket** và tích hợp chức năng **Chat Hỗ trợ Khách hàng theo thời gian thực** (STOMP + SockJS + lưu lịch sử phòng chat & tin nhắn trong SQL Server).
 
 ---
 
-## Phần 1: Cơ chế hoạt động của WebSocket
+## Phần 1: Cơ Chế Hoạt Động Của WebSocket
 
 ### 1. WebSocket là gì?
-**WebSocket** (chuẩn **RFC 6455**) là giao thức truyền thông hai chiều đồng thời (**Full-Duplex**) giữa Client và Server chỉ thông qua **một kết nối TCP duy nhất** được giữ mở liên tục. Khác với mô hình Request–Response truyền thống của HTTP (Client phải chủ động hỏi thì Server mới trả lời), WebSocket cho phép cả Client lẫn Server chủ động đẩy dữ liệu (push) cho nhau bất kỳ lúc nào với độ trễ rất thấp.
+**WebSocket** (chuẩn **RFC 6455**) là giao thức truyền thông hai chiều đồng thời (**Full-Duplex**) giữa Client và Server chỉ thông qua **một kết nối TCP duy nhất** được giữ mở liên tục. Khác với HTTP truyền thống (Request–Response 1 chiều), cả Client và Server đều có thể chủ động đẩy dữ liệu (push) cho nhau bất kỳ lúc nào với độ trễ cực thấp.
 
 ### 2. Quy trình hoạt động của một kết nối WebSocket
+1. **HTTP Upgrade Handshake (Bắt tay nâng cấp):**
+   Client gửi HTTP GET kèm header `Upgrade: websocket`, `Connection: Upgrade`, `Sec-WebSocket-Key`. Nếu hợp lệ, Server trả về `101 Switching Protocols` cùng `Sec-WebSocket-Accept` (băm SHA-1 + Base64).
+2. **Trao đổi Data Frames:**
+   Kết nối TCP được giữ mở; dữ liệu truyền dưới dạng **Frame** (text/binary) với phần header chỉ 2–14 bytes (giảm đáng kể overhead so với HTTP). Hỗ trợ `Ping`/`Pong` giữ kết nối.
+3. **Closing Handshake:**
+   Một bên gửi `Close` frame, bên còn lại xác nhận và đóng socket TCP.
 
-1. **Bước 1 — HTTP Handshake (Bắt tay nâng cấp giao thức):**
-   - Client gửi một HTTP GET request kèm các header đặc biệt để yêu cầu nâng cấp kết nối:
-     ```http
-     GET /ws-native HTTP/1.1
-     Host: localhost:8080
-     Upgrade: websocket
-     Connection: Upgrade
-     Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
-     Sec-WebSocket-Version: 13
-     ```
-   - Nếu Server hỗ trợ WebSocket, Server phản hồi mã **`101 Switching Protocols`** kèm `Sec-WebSocket-Accept` (được băm SHA-1 + Base64 từ `Sec-WebSocket-Key` và GUID chuẩn của RFC 6455).
-2. **Bước 2 — Duy trì kết nối & Trao đổi Data Frames:**
-   - Sau khi bắt tay thành công, kết nối HTTP ban đầu được nâng cấp thành kết nối WebSocket trên cùng socket TCP.
-   - Dữ liệu được truyền dưới dạng các **Frame** (khung nhị phân hoặc text UTF-8) với phần header chỉ từ **2 đến 14 bytes**, không phải gửi lại toàn bộ HTTP headers/cookies cho mỗi tin nhắn.
-   - Hai bên có thể gửi/nhận tin nhắn đồng thời (Full-Duplex) và dùng `Ping`/`Pong` frames để kiểm tra kết nối còn sống (heartbeat).
-3. **Bước 3 — Đóng kết nối (Closing Handshake):**
-   - Một trong hai bên gửi `Close` frame (kèm mã trạng thái như `1000 Normal Closure`), bên còn lại xác nhận và đóng socket TCP.
-
-### 3. So sánh WebSocket với các kỹ thuật giao tiếp khác
+### 3. So sánh WebSocket với HTTP Polling & SSE
 
 | Tiêu chí | HTTP Short Polling | HTTP Long Polling | Server-Sent Events (SSE) | WebSocket |
 | :--- | :--- | :--- | :--- | :--- |
 | **Hướng truyền** | 1 chiều (Client hỏi) | 1 chiều (giả lập 2 chiều) | 1 chiều (Server → Client) | **2 chiều (Full-Duplex)** |
-| **Kết nối TCP** | Tạo mới liên tục | Tạo lại sau mỗi phản hồi | Giữ 1 kết nối HTTP | **1 kết nối TCP duy nhất** |
-| **Chi phí Header** | Rất cao | Cao | Thấp (sau khi mở) | **Cực thấp (2–14 bytes/frame)** |
-| **Độ trễ** | Cao | Trung bình | Thấp | **Rất thấp (real-time)** |
-| **Ứng dụng phù hợp** | Cập nhật không gấp | Thông báo đơn giản | Live feed, log stream | **Chat, game, dashboard real-time** |
+| **Kết nối TCP** | Tạo mới liên tục | Tạo lại sau mỗi phản hồi | 1 kết nối HTTP | **1 kết nối TCP duy nhất** |
+| **Chi phí Header** | Rất cao | Cao | Thấp | **Cực thấp (2–14 bytes)** |
+| **Ứng dụng** | Cập nhật định kỳ | Thông báo đơn giản | Live feed, logs | **Chat, hỗ trợ trực tuyến, dashboard** |
 
-### 4. STOMP và SockJS trong Spring Boot
-- **WebSocket thuần** chỉ định nghĩa việc truyền frame text/binary, chưa có khái niệm phòng chat, định tuyến hay pub/sub.
-- **STOMP (Simple Text Oriented Messaging Protocol)** chạy bên trên WebSocket, cung cấp các lệnh `CONNECT`, `SUBSCRIBE`, `SEND`, `DISCONNECT` và các đích đến (destination):
-  - `/app/...`: Client gửi tin nhắn lên `@MessageMapping` trên Spring Boot Controller.
-  - `/topic/...`: Publish-Subscribe broadcast tới tất cả client đang đăng ký (ví dụ: phòng chat `/topic/rooms.{roomId}` hoặc danh sách phòng `/topic/rooms`).
-- **SockJS**: Thư viện fallback tự động chuyển sang HTTP Streaming / Long Polling nếu trình duyệt hoặc proxy/firewall chặn WebSocket thuần.
+### 4. STOMP over WebSocket & SockJS trong Spring Boot
+- **STOMP (`@EnableWebSocketMessageBroker`):** Bổ sung cơ chế Pub/Sub với prefix `/app` (client gửi lên `@MessageMapping`) và `/topic` (server broadcast tới các client đăng ký).
+- **SockJS (`/ws`):** Fallback tự động sang HTTP Streaming / Long Polling nếu môi trường chặn WebSocket thuần.
 
 ---
 
-## Phần 2: Ứng dụng Chat Hỗ trợ Khách hàng
+## Phần 2: Kiến Trúc Tích Hợp Vào Dự Án LTWs10
 
-### 1. Kiến trúc & Luồng xử lý
+### 1. Phân quyền & Lưu trữ Database (`webst10` — SQL Server)
+- **Tái sử dụng hệ thống User, Role & Nimbus JWT của Tuần 10:**
+  - `ROLE_USER` (ví dụ `user01` / `123456`): Vai trò **Khách hàng**, tạo yêu cầu hỗ trợ mới và xem/chat trong các phòng của chính mình.
+  - `ROLE_ADMIN` (ví dụ `admin` / `123456`): Vai trò **Nhân viên CSKH**, xem toàn bộ phòng hỗ trợ, nhận badge tin chưa đọc (`unreadCount`), trả lời real-time và đóng phiên hỗ trợ.
+- **Hai bảng mới trong SQL Server:**
+  - `support_rooms`: `id`, `room_code`, `customer_id`, `customer_name`, `topic`, `status` (`WAITING`/`ACTIVE`/`CLOSED`), `assigned_agent_id`, `assigned_agent_name`, `last_message`, `unread_count`, `created_at`, `updated_at`.
+  - `chat_messages`: `id`, `room_id` (FK → `support_rooms`), `sender_username`, `sender_name`, `sender_role` (`CUSTOMER`/`SUPPORT`/`SYSTEM`), `content`, `message_type`, `created_at`.
 
-```text
-[Khách hàng (index.html)]                    [Spring Boot Server]                    [Nhân viên CSKH (support.html)]
-          |                                           |                                           |
-          |--- POST /api/rooms ---------------------->| (Tạo phòng ROOM-XXXX)                   |
-          |--- WS CONNECT /ws ----------------------->|<---------------------- WS CONNECT /ws ----|
-          |                                           |                                           |
-          |--- SEND /app/chat.join/{roomId} --------->|                                           |
-          |                                           |--- BROADCAST /topic/rooms --------------->| (Cập nhật danh sách phòng)
-          |--- SEND /app/chat.send/{roomId} --------->|                                           |
-          |<-- BROADCAST /topic/rooms.{roomId} -------|--- BROADCAST /topic/rooms.{roomId} ------>|
-          |                                           |                                           |
-          |                                           |<-- SEND /app/chat.send/{roomId} ----------| (Nhân viên phản hồi)
-          |<-- BROADCAST /topic/rooms.{roomId} -------|--- BROADCAST /topic/rooms.{roomId} ------>|
-          |                                           |<-- SEND /app/chat.close/{roomId} ---------| (Đóng phiên hỗ trợ)
-          |<-- BROADCAST /topic/rooms.{roomId} -------|--- BROADCAST /topic/rooms.{roomId} ------>|
-```
+### 2. Endpoints mới bổ sung
+- **Giao diện:**
+  - `GET /`: Trang đăng nhập/đăng ký & quản lý Nimbus JWT (kèm nút chuyển sang trang Chat Hỗ trợ).
+  - `GET /support`: Giao diện **Chat Hỗ trợ Khách hàng** tích hợp JWT + WebSocket STOMP.
+- **WebSocket STOMP (`/ws` và `/ws-native`):**
+  - `/app/chat.join/{roomCode}` → Broadcast tới `/topic/rooms.{roomCode}` & `/topic/rooms`
+  - `/app/chat.send/{roomCode}` → Lưu SQL Server & broadcast real-time
+  - `/app/chat.typing/{roomCode}` → Chỉ báo đang nhập (`TYPING`)
+  - `/app/chat.close/{roomCode}` → Đóng phiên hỗ trợ
+- **REST API (Yêu cầu `Authorization: Bearer <accessToken>`):**
+  - `GET /api/support/rooms`
+  - `POST /api/support/rooms`
+  - `GET /api/support/rooms/{roomCode}/messages`
+  - `POST /api/support/rooms/{roomCode}/read`
+  - `POST /api/support/rooms/{roomCode}/close`
 
-### 2. Tính năng đã xây dựng
-- **Phía Khách hàng (`/` - `index.html`):**
-  - Nhập tên và chọn chủ đề cần hỗ trợ (Đơn hàng, Kỹ thuật, Thanh toán, Tư vấn).
-  - Gửi và nhận tin nhắn theo thời gian thực qua WebSocket (STOMP + SockJS).
-  - Hiển thị trạng thái kết nối WebSocket, trạng thái phiên hỗ trợ (`Đang chờ nhân viên`, `Đang hỗ trợ`, `Đã đóng`) và chỉ báo đang nhập (`typing...`).
-  - Tự động lưu phiên vào `sessionStorage` và tải lại lịch sử chat khi F5.
-- **Phía Nhân viên CSKH (`/support.html`):**
-  - Nhận danh sách yêu cầu mới và số tin nhắn chưa đọc (`unreadCount`) cập nhật tức thì qua `/topic/rooms`.
-  - Lọc danh sách theo trạng thái (`Tất cả`, `Đang chờ`, `Đang xử lý`, `Đã đóng`).
-  - Tham gia phòng chat, sử dụng câu trả lời nhanh (Quick Replies), xem chỉ báo khách hàng đang nhập và đóng phiên hỗ trợ khi xử lý xong.
-
-### 3. Cấu trúc dự án
-
-```text
-src/
-├── main/
-│   ├── java/vn/iotstar/ltws11/
-│   │   ├── Ltws11WebsocketChatApplication.java
-│   │   ├── config/WebSocketConfig.java
-│   │   ├── controller/
-│   │   │   ├── ChatController.java
-│   │   │   └── SupportRoomController.java
-│   │   ├── model/
-│   │   │   ├── ChatMessage.java
-│   │   │   └── SupportRoom.java
-│   │   └── service/ChatRoomService.java
-│   └── resources/
-│       ├── application.properties
-│       └── static/
-│           ├── css/style.css
-│           ├── index.html
-│           └── support.html
-└── test/
-    └── java/vn/iotstar/ltws11/ChatSupportIntegrationTest.java
-```
-
-### 4. Hướng dẫn chạy & kiểm thử
-
-1. **Chạy ứng dụng:**
+### 3. Hướng dẫn chạy & kiểm thử
+1. Chạy ứng dụng (cổng mặc định `8082` trong `.env`):
    ```bash
    mvn spring-boot:run
    ```
-2. **Trải nghiệm chức năng chat 2 chiều:**
-   - Mở trình duyệt tab 1: `http://localhost:8080/` (vai trò **Khách hàng**) → Nhập tên và bấm **Bắt đầu chat ngay**.
-   - Mở trình duyệt tab 2: `http://localhost:8080/support.html` (vai trò **Nhân viên CSKH**) → Chọn phiên chat vừa tạo ở cột bên trái để trò chuyện real-time.
-3. **Chạy kiểm thử tự động:**
+2. Mở trình duyệt:
+   - Tab 1: `http://localhost:8082/support` → Bấm **Đăng nhập Khách hàng (user01)** → Tạo phiên chat mới và gửi tin nhắn.
+   - Tab 2: `http://localhost:8082/support` → Bấm **Đăng nhập Nhân viên CSKH (admin)** → Chọn phiên chat ở cột trái và phản hồi real-time.
+3. Chạy kiểm thử tự động:
    ```bash
    mvn test
    ```

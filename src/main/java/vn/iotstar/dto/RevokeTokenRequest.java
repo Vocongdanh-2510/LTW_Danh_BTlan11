@@ -1,0 +1,8 @@
+package vn.iotstar.dto;
+
+import lombok.Data;
+
+@Data
+public class RevokeTokenRequest {
+    private String refreshToken;
+}

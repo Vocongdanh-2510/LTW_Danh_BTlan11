@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LTWs11 — Nimbus JOSE+JWT &amp; WebSocket Chat Hỗ trợ Khách hàng</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+        <div class="brand">IOTSTAR — NIMBUS JWT &amp; WEBSOCKET SUPPORT CHAT</div>
+        <div class="subtitle">Spring Boot 4.2.0 · Spring Security 7 · Nimbus JOSE+JWT · WebSocket STOMP + SockJS</div>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a th:href="@{/support}" class="btn primary" style="text-decoration:none;">💬 Chat Hỗ trợ Khách hàng (WebSocket)</a>
+    </div>
+</header>
+
+<main class="container">
+    <div class="grid-2">
+        <!-- Auth Panel -->
+        <section class="card">
+            <h2>1. Đăng nhập / Đăng ký</h2>
+            <p class="hint">Tài khoản mẫu: <b>admin</b> / <b>123456</b> (ADMIN) · <b>user01</b> / <b>123456</b> (USER)</p>
+
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('login')">Đăng nhập</button>
+                <button class="tab" onclick="switchTab('register')">Đăng ký</button>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <label>Username hoặc Email</label>
+                <input id="loginUsername" value="admin" required>
+                <label>Mật khẩu</label>
+                <input id="loginPassword" type="password" value="123456" required>
+                <button class="btn primary full" type="submit">Đăng nhập (Cấp Access + Refresh Token)</button>
+            </form>
+
+            <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+                <label>Username</label>
+                <input id="regUsername" required>
+                <label>Email</label>
+                <input id="regEmail" type="email" required>
+                <label>Họ tên</label>
+                <input id="regFullName" required>
+                <label>Mật khẩu</label>
+                <input id="regPassword" type="password" minlength="6" required>
+                <button class="btn primary full" type="submit">Đăng ký &amp; Nhận JWT</button>
+            </form>
+        </section>
+
+        <!-- Token Control Panel -->
+        <section class="card">
+            <h2>2. Quản lý Nimbus JWT Token</h2>
+            <label>Access Token (Bearer)</label>
+            <textarea id="accessTokenBox" rows="3" readonly placeholder="Chưa có Access Token..."></textarea>
+
+            <label>Refresh Token</label>
+            <textarea id="refreshTokenBox" rows="3" readonly placeholder="Chưa có Refresh Token..."></textarea>
+
+            <div class="btn-row">
+                <button class="btn primary" onclick="handleRefresh()">Refresh Token (Rotate)</button>
+                <button class="btn danger" onclick="handleLogout()">Logout / Revoke Current</button>
+                <button class="btn dark" onclick="handleRevokeAll()">Revoke All Devices</button>
+            </div>
+        </section>
+    </div>
+
+    <!-- API Test Actions -->
+    <section class="card mt">
+        <h2>3. Kiểm thử API Bảo Vệ &amp; Bảng Token Trong Database</h2>
+        <div class="btn-row">
+            <button class="btn secondary" onclick="callProtected('/api/users/me')">GET /api/users/me</button>
+            <button class="btn secondary" onclick="callProtected('/api/products')">GET /api/products</button>
+            <button class="btn secondary" onclick="loadTokens('/api/tokens/my')">GET /api/tokens/my</button>
+            <button class="btn warning" onclick="callProtected('/api/admin/users')">GET /api/admin/users (ADMIN)</button>
+            <button class="btn warning" onclick="loadTokens('/api/admin/tokens')">GET /api/admin/tokens (ADMIN)</button>
+        </div>
+
+        <div class="grid-2 mt">
+            <div>
+                <h3>Decoded Access Token Payload (Nimbus Claims)</h3>
+                <pre id="decodedPayload">{}</pre>
+            </div>
+            <div>
+                <h3>API Response Log</h3>
+                <pre id="apiOutput">Sẵn sàng kiểm thử...</pre>
+            </div>
+        </div>
+
+        <div class="mt">
+            <h3>Danh sách Token trong Database (`tokens`)</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>User</th>
+                        <th>Type</th>
+                        <th>JTI</th>
+                        <th>Trạng thái</th>
+                        <th>Hết hạn</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tokenTableBody">
+                    <tr><td colspan="7">Nhấn "GET /api/tokens/my" hoặc "GET /api/admin/tokens" để tải dữ liệu.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    let lastTokenEndpoint = '/api/tokens/my';
+
+    function getAccessToken() { return localStorage.getItem('accessToken') || ''; }
+    function getRefreshToken() { return localStorage.getItem('refreshToken') || ''; }
+
+    function setTokens(access, refresh) {
+        if (access !== null) localStorage.setItem('accessToken', access);
+        if (refresh !== null) localStorage.setItem('refreshToken', refresh);
+        renderTokens();
+    }
+
+    function decodeJwtPayload(token) {
+        try {
+            const parts = token.split('.');
+            if (parts.length !== 3) return {};
+            const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const json = decodeURIComponent(atob(base64).split('').map(c =>
+                '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+            return JSON.parse(json);
+        } catch {
+            return {};
+        }
+    }
+
+    function renderTokens() {
+        const at = getAccessToken();
+        const rt = getRefreshToken();
+        document.getElementById('accessTokenBox').value = at;
+        document.getElementById('refreshTokenBox').value = rt;
+        document.getElementById('decodedPayload').textContent = at
+            ? JSON.stringify(decodeJwtPayload(at), null, 2)
+            : '{}';
+    }
+
+    function logOutput(status, data) {
+        document.getElementById('apiOutput').textContent = `HTTP ${status}\n` + JSON.stringify(data, null, 2);
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+        document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: document.getElementById('loginUsername').value,
+                password: document.getElementById('loginPassword').value
+            })
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+        if (res.ok && data.data) {
+            setTokens(data.data.accessToken, data.data.refreshToken);
+            loadTokens('/api/tokens/my');
+        }
+    }
+
+    async function handleRegister(e) {
+        e.preventDefault();
+        const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: document.getElementById('regUsername').value,
+                email: document.getElementById('regEmail').value,
+                fullName: document.getElementById('regFullName').value,
+                password: document.getElementById('regPassword').value
+            })
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+        if (res.ok && data.data) {
+            setTokens(data.data.accessToken, data.data.refreshToken);
+            loadTokens('/api/tokens/my');
+        }
+    }
+
+    async function handleRefresh() {
+        const res = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken: getRefreshToken() })
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+        if (res.ok && data.data) {
+            setTokens(data.data.accessToken, data.data.refreshToken);
+            loadTokens(lastTokenEndpoint);
+        }
+    }
+
+    async function handleLogout() {
+        const res = await fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + getAccessToken()
+            },
+            body: JSON.stringify({ refreshToken: getRefreshToken() })
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+    }
+
+    async function handleRevokeAll() {
+        const res = await fetch('/api/auth/revoke-all', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + getAccessToken() }
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+    }
+
+    async function callProtected(url) {
+        const res = await fetch(url, {
+            headers: { 'Authorization': 'Bearer ' + getAccessToken() }
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+    }
+
+    async function loadTokens(url) {
+        lastTokenEndpoint = url;
+        const res = await fetch(url, {
+            headers: { 'Authorization': 'Bearer ' + getAccessToken() }
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+        const tbody = document.getElementById('tokenTableBody');
+        if (!res.ok || !data.data) {
+            tbody.innerHTML = '<tr><td colspan="7">Không thể tải danh sách token.</td></tr>';
+            return;
+        }
+        if (data.data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7">Chưa có token nào.</td></tr>';
+            return;
+        }
+        const isAdminEndpoint = url.includes('/admin/');
+        tbody.innerHTML = data.data.map(t => `
+            <tr>
+                <td>${t.id}</td>
+                <td>${t.username}</td>
+                <td><span class="badge ${t.tokenType === 'ACCESS' ? 'blue' : 'purple'}">${t.tokenType}</span></td>
+                <td><code>${t.jti.substring(0, 12)}...</code></td>
+                <td><span class="badge ${t.revoked || t.expired ? 'red' : 'green'}">${t.revoked ? 'REVOKED' : (t.expired ? 'EXPIRED' : 'ACTIVE')}</span></td>
+                <td>${t.expiresAt ? t.expiresAt.replace('T', ' ').substring(0, 19) : ''}</td>
+                <td>
+                    ${!t.revoked ? `<button class="btn small danger" onclick="revokeById(${t.id}, ${isAdminEndpoint})">Revoke</button>` : '-'}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    async function revokeById(id, isAdmin) {
+        const url = isAdmin ? `/api/admin/tokens/${id}/revoke` : `/api/tokens/${id}/revoke`;
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + getAccessToken() }
+        });
+        const data = await res.json();
+        logOutput(res.status, data);
+        loadTokens(lastTokenEndpoint);
+    }
+
+    renderTokens();
+</script>
+</body>
+</html>
