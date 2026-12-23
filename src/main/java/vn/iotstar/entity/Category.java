@@ -7,8 +7,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "categories",
-        indexes = @Index(name = "idx_categories_slug", columnList = "slug", unique = true))
+@Table(name = "dt_product_groups",
+        indexes = @Index(name = "idx_dt_groups_slug", columnList = "group_slug", unique = true))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,18 +18,19 @@ public class Category {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "group_id")
     private Long id;
 
-    @Column(nullable = false, columnDefinition = "nvarchar(150)")
+    @Column(name = "group_name", nullable = false, columnDefinition = "nvarchar(150)")
     private String name;
 
-    @Column(nullable = false, unique = true, length = 160)
+    @Column(name = "group_slug", nullable = false, unique = true, length = 160)
     private String slug;
 
-    @Column(columnDefinition = "nvarchar(600)")
+    @Column(name = "summary", columnDefinition = "nvarchar(600)")
     private String description;
 
-    @Column(length = 40)
+    @Column(name = "badge_icon", length = 40)
     private String icon;
 
     @CreationTimestamp

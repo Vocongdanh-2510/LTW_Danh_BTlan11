@@ -8,10 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "users",
+@Table(name = "dt_accounts",
         indexes = {
-                @Index(name = "idx_users_username", columnList = "username"),
-                @Index(name = "idx_users_email", columnList = "email")
+                @Index(name = "idx_dt_accounts_login", columnList = "login_name"),
+                @Index(name = "idx_dt_accounts_email", columnList = "email_addr")
         })
 @Getter
 @Setter
@@ -21,29 +21,30 @@ import java.util.List;
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "account_id")
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(name = "login_name", nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(name = "email_addr", nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(nullable = false)
+    @Column(name = "password_hash", nullable = false)
     private String password;
 
-    @Column(name = "full_name", columnDefinition = "nvarchar(500)")
+    @Column(name = "display_name", columnDefinition = "nvarchar(500)")
     private String fullName;
 
-    @Column(length = 500)
+    @Column(name = "avatar_url", length = 500)
     private String images;
 
     @Builder.Default
-    @Column(nullable = false)
+    @Column(name = "is_active", nullable = false)
     private boolean enabled = true;
 
     @Builder.Default
-    @Column(nullable = false)
+    @Column(name = "registered_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @ManyToOne(fetch = FetchType.EAGER, optional = false)

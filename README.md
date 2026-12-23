@@ -59,7 +59,7 @@ sequenceDiagram
 **DanhTech Store** là ứng dụng thương mại điện tử công nghệ phát triển trên nền tảng dự án Tuần 10 (`vn.iotstar`), mở rộng toàn diện các tính năng cửa hàng và trọng tâm là hệ thống **Chat Hỗ trợ Khách hàng theo thời gian thực (Realtime WebSocket STOMP)**:
 
 - **Cửa hàng trực tuyến:** Trang chủ, danh mục sản phẩm, tìm kiếm/lọc/sắp xếp sản phẩm, trang chi tiết sản phẩm có nút **"Tư vấn trực tuyến sản phẩm này"** gắn trực tiếp sản phẩm vào phiên hỗ trợ.
-- **Giỏ hàng theo tài khoản:** Lưu trữ bền vững trong SQL Server (`cart_items`), cập nhật số lượng, xóa món, hiển thị badge số lượng trên thanh điều hướng.
+- **Giỏ hàng theo tài khoản:** Lưu trữ bền vững trong SQL Server (`dt_basket_lines`), cập nhật số lượng, xóa món, hiển thị badge số lượng trên thanh điều hướng.
 - **Chat Hỗ trợ Khách hàng Realtime:**
   - Khách hàng (`ROLE_USER`) tạo yêu cầu hỗ trợ (độc lập hoặc gắn với sản phẩm), gửi tin nhắn văn bản và **hình ảnh đính kèm**, xem trạng thái đang nhập (`TYPING`), xem phóng to ảnh (Lightbox), tự động kết nối lại WebSocket với chiến lược *exponential backoff* (500ms → 15s).
   - Nhân viên CSKH / Quản trị (`ROLE_ADMIN`) theo dõi toàn bộ hàng đợi hỗ trợ, lọc theo trạng thái (`WAITING`, `ACTIVE`, `WAITING_CUSTOMER`, `RESOLVED`, `CLOSED`), nhận badge số tin chưa đọc realtime, phản hồi và cập nhật trạng thái xử lý.
@@ -77,7 +77,7 @@ sequenceDiagram
 | **Framework** | Spring Boot 4.2.0 (Spring MVC, Spring Data JPA, Spring Validation) |
 | **Bảo mật & Xác thực** | Spring Security 7, BCrypt, **Nimbus JOSE + JWT 10.0.2** |
 | **Truyền thông Realtime** | Spring WebSocket, **STOMP**, **SockJS**, `JwtStompChannelInterceptor` |
-| **Cơ sở dữ liệu** | Microsoft SQL Server (`webst10`), H2 (in-memory cho kiểm thử tự động) |
+| **Cơ sở dữ liệu** | Microsoft SQL Server (`DanhTech_LTWs11_24110010`, bộ bảng tiền tố `dt_*`), H2 (kiểm thử tự động) |
 | **Mapping & Tiện ích** | MapStruct 1.6.3, Lombok |
 | **Giao diện** | Thymeleaf (fragment layout), CSS Emerald–Slate, Vanilla JavaScript |
 
@@ -89,6 +89,8 @@ sequenceDiagram
 24110010_VoCongDanh_LTWs11/
 ├── pom.xml
 ├── README.md
+├── sql/
+│   └── schema_danhtech_24110010.sql   # Script khởi tạo CSDL DanhTech_LTWs11_24110010 (8 bảng dt_*)
 └── src/
     ├── main/
     │   ├── java/vn/iotstar/

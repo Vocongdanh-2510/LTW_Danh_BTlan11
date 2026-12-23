@@ -7,8 +7,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "cart_items",
-        uniqueConstraints = @UniqueConstraint(name = "uk_cart_user_product", columnNames = {"user_id", "product_id"}))
+@Table(name = "dt_basket_lines",
+        uniqueConstraints = @UniqueConstraint(name = "uk_dt_basket_account_item", columnNames = {"account_id", "item_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,17 +18,18 @@ public class CartItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "line_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "account_id", nullable = false)
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
+    @JoinColumn(name = "item_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
+    @Column(name = "qty", nullable = false)
     @Builder.Default
     private int quantity = 1;
 

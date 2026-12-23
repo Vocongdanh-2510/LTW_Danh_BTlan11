@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "roles")
+@Table(name = "dt_roles")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -13,8 +13,9 @@ import lombok.*;
 public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "role_id")
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 30)
+    @Column(name = "role_code", nullable = false, unique = true, length = 30)
     private String name;
 }
