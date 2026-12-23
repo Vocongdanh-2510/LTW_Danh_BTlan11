@@ -2,456 +2,126 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LTWs11 — Chat Hỗ trợ Khách hàng (WebSocket + JWT)</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
-    <style>
-        .chat-layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; margin-top: 16px; }
-        .room-list { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-        .room-item { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; }
-        .room-item.active { border-color: #2563eb; background: #eff6ff; }
-        .room-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
-        .room-topic { font-size: 12px; color: #2563eb; margin: 2px 0; font-weight: 600; }
-        .room-preview { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .badge-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
-        .badge-WAITING { background: #fef3c7; color: #b45309; }
-        .badge-ACTIVE { background: #dcfce7; color: #15803d; }
-        .badge-CLOSED { background: #e2e8f0; color: #475569; }
-        .badge-unread { background: #dc2626; color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; }
-        .chat-box { display: flex; flex-direction: column; height: 560px; }
-        .chat-messages { flex: 1; overflow-y: auto; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
-        .msg-row { display: flex; flex-direction: column; max-width: 75%; }
-        .msg-row.mine { align-self: flex-end; align-items: flex-end; }
-        .msg-row.theirs { align-self: flex-start; align-items: flex-start; }
-        .msg-row.system { align-self: center; max-width: 92%; align-items: center; }
-        .msg-meta { font-size: 11px; color: #64748b; margin-bottom: 3px; }
-        .msg-bubble { padding: 9px 13px; border-radius: 12px; font-size: 14px; line-height: 1.4; word-break: break-word; }
-        .msg-row.mine .msg-bubble { background: #2563eb; color: #fff; border-bottom-right-radius: 3px; }
-        .msg-row.theirs .msg-bubble { background: #fff; border: 1px solid #cbd5e1; color: #0f172a; border-bottom-left-radius: 3px; }
-        .msg-row.system .msg-bubble { background: #e2e8f0; color: #334155; font-size: 12px; border-radius: 999px; padding: 4px 12px; }
-        .typing-line { min-height: 20px; font-size: 12px; color: #64748b; font-style: italic; padding: 4px 2px; }
-        .chat-form { display: flex; gap: 8px; margin-top: 8px; }
-        .chat-form input { flex: 1; margin-bottom: 0; }
-        @media (max-width: 820px) { .chat-layout { grid-template-columns: 1fr; } }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trung tâm Hỗ trợ Trực tuyến — DanhTech Store</title>
+    <link rel="stylesheet" href="/css/danhtech.css">
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
 </head>
 <body>
-<header class="topbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-    <div>
-        <div class="brand">IOTSTAR — CHAT HỖ TRỢ KHÁCH HÀNG (WEBSOCKET)</div>
-        <div class="subtitle">Tích hợp Nimbus JWT Auth (LTWs10) + STOMP/SockJS + Lưu lịch sử SQL Server</div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;">
-        <span id="wsBadge" class="badge-pill badge-WAITING">WebSocket: Đang kết nối...</span>
-        <a th:href="@{/}" class="btn secondary" style="text-decoration:none;">← Trang JWT &amp; Token</a>
-    </div>
-</header>
+<div th:replace="~{fragments/shell :: navbar}"></div>
 
-<main class="container">
-    <!-- Thanh trạng thái đăng nhập JWT -->
-    <section class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <div>
-            <strong>Tài khoản hiện tại:</strong>
-            <span id="userStatusText">Chưa đăng nhập JWT</span>
+<main class="dt-main">
+    <div class="dt-container">
+        <div class="dt-section-head" style="margin-top:0;">
+            <div>
+                <h2 style="font-size:1.55rem;">Trung tâm Chat Hỗ trợ Khách hàng Realtime</h2>
+                <div class="dt-muted" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                    <span id="wsDot" class="dt-conn-dot"></span>
+                    <span id="wsStatusText">Chưa kết nối WebSocket</span>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="dt-btn dt-btn-soft dt-btn-sm" onclick="SupportCenter.quickDemoLogin('user01','123456')">Demo Khách hàng (user01)</button>
+                <button class="dt-btn dt-btn-outline dt-btn-sm" onclick="SupportCenter.quickDemoLogin('admin','123456')">Demo CSKH (admin)</button>
+            </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn primary" onclick="quickLogin('user01', '123456')">Đăng nhập Khách hàng (user01)</button>
-            <button class="btn warning" onclick="quickLogin('admin', '123456')">Đăng nhập Nhân viên CSKH (admin)</button>
+
+        <input type="hidden" id="initialRoomCode" th:value="${initialRoomCode}">
+        <input type="hidden" id="linkedProductId" th:value="${linkedProduct != null ? linkedProduct.id : ''}">
+
+        <div id="supportAuthGate" class="dt-card" style="padding:36px;text-align:center;display:none;">
+            <h3>Đăng nhập để sử dụng Chat Hỗ trợ WebSocket</h3>
+            <p class="dt-muted">Mỗi phiên chat được bảo vệ bởi Nimbus JWT và kiểm tra quyền truy cập trực tiếp ở STOMP Channel Interceptor.</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+                <button class="dt-btn dt-btn-primary" onclick="SupportCenter.quickDemoLogin('user01','123456')">Đăng nhập Khách hàng (user01)</button>
+                <button class="dt-btn dt-btn-soft" onclick="SupportCenter.quickDemoLogin('admin','123456')">Đăng nhập Nhân viên CSKH (admin)</button>
+                <a class="dt-btn dt-btn-outline" href="/login">Đăng nhập tài khoản khác</a>
+            </div>
         </div>
-    </section>
 
-    <div class="chat-layout">
-        <!-- Cột trái: Tạo yêu cầu (Customer) + Danh sách phiên hỗ trợ -->
-        <aside class="card">
-            <div id="newRoomBox">
-                <h3>Tạo yêu cầu hỗ trợ mới</h3>
-                <label>Chủ đề hỗ trợ</label>
-                <select id="topicSelect">
-                    <option value="Hỗ trợ đơn hàng">Hỗ trợ đơn hàng</option>
-                    <option value="Hỗ trợ kỹ thuật">Hỗ trợ kỹ thuật</option>
-                    <option value="Thanh toán & Hoàn tiền">Thanh toán &amp; Hoàn tiền</option>
-                    <option value="Tư vấn sản phẩm">Tư vấn sản phẩm</option>
-                </select>
-                <button class="btn primary full" onclick="createNewRoom()">+ Bắt đầu phiên chat mới</button>
-            </div>
-
-            <div class="mt">
-                <h3>Danh sách phiên hỗ trợ (<span id="roomCount">0</span>)</h3>
-                <div class="tabs" style="margin:8px 0;">
-                    <button class="tab active" onclick="setFilter('ALL', this)">Tất cả</button>
-                    <button class="tab" onclick="setFilter('WAITING', this)">Chờ</button>
-                    <button class="tab" onclick="setFilter('ACTIVE', this)">Đang chat</button>
-                    <button class="tab" onclick="setFilter('CLOSED', this)">Đã đóng</button>
+        <section id="supportWorkspace" class="dt-chat-shell" style="display:none;">
+            <aside class="dt-chat-sidebar">
+                <div style="padding:16px;border-bottom:1px solid var(--dt-border);">
+                    <strong style="font-size:0.98rem;">Tạo yêu cầu hỗ trợ mới</strong>
+                    <div th:if="${linkedProduct != null}"
+                         style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.82rem;">
+                        🛍️ Đang tư vấn sản phẩm: <strong th:text="${linkedProduct.name}">Sản phẩm</strong>
+                    </div>
+                    <form onsubmit="SupportCenter.createRoom(event)" style="display:grid;gap:8px;margin-top:10px;">
+                        <input id="newRoomTopic" class="dt-input" type="text"
+                               th:value="${linkedProduct != null ? 'Tư vấn: ' + linkedProduct.name : ''}"
+                               placeholder="Chủ đề (vd: Tư vấn bảo hành, đơn hàng...)" required>
+                        <input id="newRoomMessage" class="dt-input" type="text"
+                               placeholder="Lời nhắn mở đầu (tùy chọn)">
+                        <button class="dt-btn dt-btn-primary dt-btn-sm" type="submit">+ Mở phiên hỗ trợ</button>
+                    </form>
                 </div>
-                <div id="roomList" class="room-list">
-                    <p class="hint">Đăng nhập để tải danh sách phiên hỗ trợ...</p>
+
+                <div style="padding:12px 16px;border-bottom:1px solid var(--dt-border);display:flex;gap:8px;align-items:center;">
+                    <strong style="font-size:0.88rem;flex:1;">Danh sách phiên chat</strong>
+                    <select id="roomStatusFilter" class="dt-select" style="width:140px;padding:5px 8px;font-size:0.8rem;display:none;"
+                            onchange="SupportCenter.loadRooms()">
+                        <option value="">Tất cả</option>
+                        <option value="WAITING">Chờ tiếp nhận</option>
+                        <option value="ACTIVE">Đang xử lý</option>
+                        <option value="WAITING_CUSTOMER">Chờ khách</option>
+                        <option value="RESOLVED">Đã giải quyết</option>
+                        <option value="CLOSED">Đã đóng</option>
+                    </select>
                 </div>
-            </div>
-        </aside>
 
-        <!-- Cột phải: Khung chat WebSocket -->
-        <section class="card chat-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
-                <div>
-                    <h3 id="activeRoomTitle" style="margin:0;">Chọn hoặc tạo một phiên hỗ trợ</h3>
-                    <span id="activeRoomSub" class="hint">Lịch sử tin nhắn được lưu trong SQL Server (`webst10`)</span>
+                <div id="roomList" class="dt-room-list"></div>
+            </aside>
+
+            <div class="dt-chat-main">
+                <div style="padding:16px 18px;border-bottom:1px solid var(--dt-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <strong id="activeRoomTitle" style="font-size:1.05rem;">Chọn một phiên hỗ trợ</strong>
+                        <div id="activeRoomMeta" class="dt-muted" style="font-size:0.82rem;">Lịch sử tin nhắn sẽ hiển thị tại đây.</div>
+                    </div>
+                    <div id="adminRoomControls" style="display:none;gap:8px;align-items:center;">
+                        <select id="adminStatusSelect" class="dt-select" style="width:170px;padding:6px 10px;font-size:0.82rem;">
+                            <option value="WAITING">Chờ tiếp nhận</option>
+                            <option value="ACTIVE">Đang xử lý</option>
+                            <option value="WAITING_CUSTOMER">Chờ khách phản hồi</option>
+                            <option value="RESOLVED">Đã giải quyết</option>
+                            <option value="CLOSED">Đã đóng</option>
+                        </select>
+                        <button class="dt-btn dt-btn-soft dt-btn-sm" onclick="SupportCenter.updateStatus()">Lưu trạng thái</button>
+                        <button class="dt-btn dt-btn-outline dt-btn-sm" onclick="SupportCenter.closeCurrentRoom()">Đóng phòng</button>
+                    </div>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <span id="activeRoomStatus" class="badge-pill badge-WAITING hidden">WAITING</span>
-                    <button id="closeRoomBtn" class="btn danger hidden" onclick="closeCurrentRoom()">Đóng phiên</button>
+
+                <div id="messagesBox" class="dt-messages">
+                    <div class="dt-msg dt-msg-system">Chào mừng bạn đến với Trung tâm Hỗ trợ DanhTech Store.</div>
                 </div>
+
+                <div style="padding:4px 18px;min-height:22px;font-size:0.8rem;color:var(--dt-primary);" id="typingIndicator"></div>
+
+                <form class="dt-composer" onsubmit="SupportCenter.sendMessage(event)">
+                    <div id="imagePreviewBar" class="dt-preview-bar" style="display:none;">
+                        <img id="imagePreviewThumb" src="" alt="Preview">
+                        <span id="imagePreviewName" style="flex:1;font-size:0.84rem;font-weight:600;"></span>
+                        <button type="button" class="dt-btn dt-btn-outline dt-btn-sm" onclick="SupportCenter.clearSelectedImage()">Bỏ ảnh</button>
+                    </div>
+                    <div class="dt-composer-row">
+                        <label class="dt-btn dt-btn-outline dt-btn-sm" style="cursor:pointer;" title="Gửi hình ảnh (PNG/JPG/WEBP, tối đa 5MB)">
+                            📷 Ảnh
+                            <input id="chatImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;"
+                                   onchange="SupportCenter.handleImagePick(this)">
+                        </label>
+                        <input id="chatInput" class="dt-input" type="text"
+                               placeholder="Nhập tin nhắn hỗ trợ..." oninput="SupportCenter.sendTyping()">
+                        <button class="dt-btn dt-btn-primary" type="submit">Gửi</button>
+                    </div>
+                </form>
             </div>
-
-            <div id="messageList" class="chat-messages"></div>
-            <div id="typingLine" class="typing-line"></div>
-
-            <div id="quickReplies" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Xin chào anh/chị, em có thể hỗ trợ gì cho mình ạ?')">Chào khách</button>
-                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Anh/chị vui lòng cung cấp mã đơn hàng để em kiểm tra ngay nhé.')">Hỏi mã đơn</button>
-                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Yêu cầu của anh/chị đã được xử lý xong. Cảm ơn anh/chị!')">Hoàn tất</button>
-            </div>
-
-            <form class="chat-form" onsubmit="sendChatMessage(event)">
-                <input id="messageInput" placeholder="Nhập tin nhắn hỗ trợ..." autocomplete="off" disabled required>
-                <button id="sendBtn" class="btn primary" type="submit" disabled>Gửi</button>
-            </form>
         </section>
     </div>
 </main>
 
-<script>
-    let stompClient = null;
-    let currentUser = null; // { username, fullName, role }
-    let rooms = [];
-    let currentFilter = 'ALL';
-    let selectedRoomCode = null;
-    let roomSub = null;
-    let typingTimer = null;
-    let lastTypingSent = 0;
-    const joinedByAgent = new Set();
-
-    function getAccessToken() {
-        return localStorage.getItem('accessToken') || '';
-    }
-
-    function decodeJwt(token) {
-        if (!token) return null;
-        try {
-            const base64Url = token.split('.')[1];
-            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-            const jsonPayload = decodeURIComponent(atob(base64).split('').map(c =>
-                '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-            ).join(''));
-            return JSON.parse(jsonPayload);
-        } catch {
-            return null;
-        }
-    }
-
-    function escapeHtml(str) {
-        if (!str) return '';
-        return str.replace(/[&<>"']/g, c => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
-    }
-
-    function formatTime(iso) {
-        if (!iso) return '';
-        return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function isSupportAgent() {
-        return currentUser && currentUser.role === 'ROLE_ADMIN';
-    }
-
-    function refreshUserFromToken() {
-        const claims = decodeJwt(getAccessToken());
-        if (!claims || (claims.exp && claims.exp * 1000 < Date.now())) {
-            currentUser = null;
-            document.getElementById('userStatusText').textContent = 'Chưa đăng nhập JWT (hãy bấm nút đăng nhập bên phải)';
-            return false;
-        }
-        currentUser = {
-            username: claims.sub,
-            fullName: claims.fullName || claims.sub,
-            role: claims.role || 'ROLE_USER'
-        };
-        const roleLabel = isSupportAgent() ? 'Nhân viên CSKH (ROLE_ADMIN)' : 'Khách hàng (ROLE_USER)';
-        document.getElementById('userStatusText').innerHTML =
-            `<b>${escapeHtml(currentUser.fullName)}</b> (${escapeHtml(currentUser.username)}) — <i>${roleLabel}</i>`;
-        document.getElementById('newRoomBox').style.display = isSupportAgent() ? 'none' : 'block';
-        document.getElementById('quickReplies').classList.toggle('hidden', !isSupportAgent());
-        return true;
-    }
-
-    async function quickLogin(username, password) {
-        const res = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ usernameOrEmail: username, password })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.data) {
-            alert(data.message || 'Đăng nhập thất bại');
-            return;
-        }
-        localStorage.setItem('accessToken', data.data.accessToken);
-        localStorage.setItem('refreshToken', data.data.refreshToken);
-        selectedRoomCode = null;
-        if (roomSub) { roomSub.unsubscribe(); roomSub = null; }
-        document.getElementById('messageList').innerHTML = '';
-        refreshUserFromToken();
-        await loadRooms();
-    }
-
-    async function authFetch(url, options = {}) {
-        const token = getAccessToken();
-        return fetch(url, {
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(options.headers || {}),
-                ...(token ? { 'Authorization': 'Bearer ' + token } : {})
-            }
-        });
-    }
-
-    async function loadRooms() {
-        if (!refreshUserFromToken()) return;
-        const res = await authFetch('/api/support/rooms');
-        if (!res.ok) return;
-        const payload = await res.json();
-        rooms = payload.data || [];
-        renderRooms();
-    }
-
-    function setFilter(status, btn) {
-        currentFilter = status;
-        document.querySelectorAll('.tabs .tab').forEach(b => b.classList.remove('active'));
-        if (btn) btn.classList.add('active');
-        renderRooms();
-    }
-
-    function useQuickReply(text) {
-        const input = document.getElementById('messageInput');
-        if (input.disabled) return;
-        input.value = text;
-        input.focus();
-    }
-
-    function renderRooms() {
-        const listEl = document.getElementById('roomList');
-        const filtered = currentFilter === 'ALL' ? rooms : rooms.filter(r => r.status === currentFilter);
-        document.getElementById('roomCount').textContent = rooms.length;
-        if (filtered.length === 0) {
-            listEl.innerHTML = '<p class="hint">Chưa có phiên hỗ trợ nào.</p>';
-            return;
-        }
-        listEl.innerHTML = '';
-        filtered.forEach(room => {
-            const div = document.createElement('div');
-            div.className = 'room-item' + (room.roomCode === selectedRoomCode ? ' active' : '');
-            const unread = isSupportAgent() && room.unreadCount > 0
-                ? `<span class="badge-unread">${room.unreadCount}</span>` : '';
-            div.innerHTML = `
-                <div class="room-top">
-                    <span>${escapeHtml(room.customerName)}</span>
-                    <span style="display:flex;gap:4px;align-items:center;">
-                        ${unread}
-                        <span class="badge-pill badge-${room.status}">${room.status}</span>
-                    </span>
-                </div>
-                <div class="room-topic">${escapeHtml(room.topic)} · ${escapeHtml(room.roomCode)}</div>
-                <div class="room-preview">${escapeHtml(room.lastMessage || '')}</div>
-            `;
-            div.onclick = () => selectRoom(room.roomCode);
-            listEl.appendChild(div);
-        });
-        if (selectedRoomCode) {
-            const active = rooms.find(r => r.roomCode === selectedRoomCode);
-            if (active) updateRoomHeader(active);
-        }
-    }
-
-    function updateRoomHeader(room) {
-        document.getElementById('activeRoomTitle').textContent = `${room.customerName} (${room.roomCode})`;
-        document.getElementById('activeRoomSub').textContent = `Chủ đề: ${room.topic}`;
-        const pill = document.getElementById('activeRoomStatus');
-        pill.className = 'badge-pill badge-' + room.status;
-        pill.textContent = room.status;
-        pill.classList.remove('hidden');
-
-        const closeBtn = document.getElementById('closeRoomBtn');
-        closeBtn.classList.toggle('hidden', !isSupportAgent());
-
-        const isClosed = room.status === 'CLOSED';
-        document.getElementById('messageInput').disabled = isClosed;
-        document.getElementById('sendBtn').disabled = isClosed;
-        closeBtn.disabled = isClosed;
-    }
-
-    async function createNewRoom() {
-        if (!refreshUserFromToken()) {
-            alert('Vui lòng đăng nhập tài khoản trước.');
-            return;
-        }
-        const topic = document.getElementById('topicSelect').value;
-        const res = await authFetch('/api/support/rooms', {
-            method: 'POST',
-            body: JSON.stringify({ customerName: currentUser.fullName, topic })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.data) {
-            alert(data.message || 'Không thể tạo phòng chat');
-            return;
-        }
-        await loadRooms();
-        await selectRoom(data.data.roomCode, true);
-    }
-
-    async function selectRoom(roomCode, sendJoin = false) {
-        selectedRoomCode = roomCode;
-        renderRooms();
-
-        const res = await authFetch(`/api/support/rooms/${encodeURIComponent(roomCode)}/messages`);
-        const data = res.ok ? await res.json() : { data: [] };
-        const msgList = document.getElementById('messageList');
-        msgList.innerHTML = '';
-        (data.data || []).forEach(appendMessage);
-
-        if (isSupportAgent()) {
-            await authFetch(`/api/support/rooms/${encodeURIComponent(roomCode)}/read`, { method: 'POST' });
-        }
-
-        if (roomSub) { roomSub.unsubscribe(); roomSub = null; }
-        if (stompClient && stompClient.connected) {
-            roomSub = stompClient.subscribe(`/topic/rooms.${roomCode}`, frame => {
-                appendMessage(JSON.parse(frame.body));
-            });
-            const roomObj = rooms.find(r => r.roomCode === roomCode);
-            const shouldAgentJoin = isSupportAgent() && roomObj && roomObj.status === 'WAITING' && !joinedByAgent.has(roomCode);
-            if (sendJoin || shouldAgentJoin) {
-                if (shouldAgentJoin) joinedByAgent.add(roomCode);
-                stompClient.publish({
-                    destination: `/app/chat.join/${roomCode}`,
-                    body: JSON.stringify({
-                        senderUsername: currentUser.username,
-                        senderName: currentUser.fullName,
-                        senderRole: isSupportAgent() ? 'SUPPORT' : 'CUSTOMER',
-                        type: 'JOIN'
-                    })
-                });
-            }
-        }
-    }
-
-    function appendMessage(msg) {
-        if (msg.type === 'TYPING') {
-            if (!currentUser || msg.senderUsername !== currentUser.username) {
-                document.getElementById('typingLine').textContent = `${msg.senderName} đang nhập...`;
-                clearTimeout(typingTimer);
-                typingTimer = setTimeout(() => { document.getElementById('typingLine').textContent = ''; }, 2000);
-            }
-            return;
-        }
-        const msgList = document.getElementById('messageList');
-        if (msg.type === 'JOIN' || msg.type === 'LEAVE' || msg.type === 'CLOSE') {
-            const row = document.createElement('div');
-            row.className = 'msg-row system';
-            row.innerHTML = `<div class="msg-bubble">${escapeHtml(msg.content)} (${formatTime(msg.timestamp)})</div>`;
-            msgList.appendChild(row);
-        } else {
-            const myRole = isSupportAgent() ? 'SUPPORT' : 'CUSTOMER';
-            const isMine = msg.senderRole === myRole;
-            const row = document.createElement('div');
-            row.className = 'msg-row ' + (isMine ? 'mine' : 'theirs');
-            const label = isMine ? 'Bạn' : `${escapeHtml(msg.senderName)} (${msg.senderRole})`;
-            row.innerHTML = `
-                <div class="msg-meta">${label} · ${formatTime(msg.timestamp)}</div>
-                <div class="msg-bubble">${escapeHtml(msg.content)}</div>
-            `;
-            msgList.appendChild(row);
-        }
-        msgList.scrollTop = msgList.scrollHeight;
-    }
-
-    function sendChatMessage(e) {
-        e.preventDefault();
-        if (!selectedRoomCode || !currentUser || !stompClient || !stompClient.connected) return;
-        const input = document.getElementById('messageInput');
-        const content = input.value.trim();
-        if (!content) return;
-        stompClient.publish({
-            destination: `/app/chat.send/${selectedRoomCode}`,
-            body: JSON.stringify({
-                senderUsername: currentUser.username,
-                senderName: currentUser.fullName,
-                senderRole: isSupportAgent() ? 'SUPPORT' : 'CUSTOMER',
-                content,
-                type: 'CHAT'
-            })
-        });
-        input.value = '';
-    }
-
-    function closeCurrentRoom() {
-        if (!selectedRoomCode || !currentUser || !stompClient || !stompClient.connected) return;
-        stompClient.publish({
-            destination: `/app/chat.close/${selectedRoomCode}`,
-            body: JSON.stringify({
-                senderUsername: currentUser.username,
-                senderName: currentUser.fullName,
-                type: 'CLOSE'
-            })
-        });
-    }
-
-    document.getElementById('messageInput').addEventListener('input', () => {
-        const now = Date.now();
-        if (!selectedRoomCode || !currentUser || !stompClient || !stompClient.connected || now - lastTypingSent < 1200) return;
-        lastTypingSent = now;
-        stompClient.publish({
-            destination: `/app/chat.typing/${selectedRoomCode}`,
-            body: JSON.stringify({
-                senderUsername: currentUser.username,
-                senderName: currentUser.fullName,
-                senderRole: isSupportAgent() ? 'SUPPORT' : 'CUSTOMER',
-                type: 'TYPING'
-            })
-        });
-    });
-
-    function connectWebSocket() {
-        const badge = document.getElementById('wsBadge');
-        const client = new StompJs.Client({
-            webSocketFactory: () => new SockJS('/ws'),
-            reconnectDelay: 4000,
-            onConnect: () => {
-                badge.className = 'badge-pill badge-ACTIVE';
-                badge.textContent = 'WebSocket: Đã kết nối';
-                client.subscribe('/topic/rooms', frame => {
-                    const allRooms = JSON.parse(frame.body);
-                    if (isSupportAgent()) {
-                        rooms = allRooms;
-                    } else if (currentUser) {
-                        rooms = allRooms.filter(r => r.customerUsername === currentUser.username);
-                    }
-                    renderRooms();
-                });
-            },
-            onWebSocketClose: () => {
-                badge.className = 'badge-pill badge-CLOSED';
-                badge.textContent = 'WebSocket: Mất kết nối';
-            }
-        });
-        client.activate();
-        stompClient = client;
-    }
-
-    connectWebSocket();
-    loadRooms();
-</script>
+<div th:replace="~{fragments/shell :: footer}"></div>
+<script src="/js/support-center.js"></script>
 </body>
 </html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh sách sản phẩm — DanhTech Store</title>
+    <link rel="stylesheet" href="/css/danhtech.css">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+
+<main class="dt-main">
+    <div class="dt-container">
+        <div class="dt-section-head" style="margin-top:0;">
+            <div>
+                <h2 style="font-size:1.6rem;">Cửa hàng sản phẩm</h2>
+                <p class="dt-muted" style="margin:4px 0 0;">Dữ liệu sản phẩm được tải trực tiếp từ SQL Server.</p>
+            </div>
+        </div>
+
+        <form class="dt-filter-bar" method="get" action="/shop">
+            <div style="flex:2;min-width:220px;">
+                <input class="dt-input" type="text" name="q" placeholder="Tìm theo tên sản phẩm, mã SKU hoặc mô tả..." th:value="${keyword}">
+            </div>
+            <div style="flex:1;min-width:180px;">
+                <select class="dt-select" name="categoryId">
+                    <option value="">Tất cả danh mục</option>
+                    <option th:each="cat : ${categories}"
+                            th:value="${cat.id}"
+                            th:text="${cat.name}"
+                            th:selected="${selectedCategoryId != null && selectedCategoryId == cat.id}"></option>
+                </select>
+            </div>
+            <div style="flex:1;min-width:160px;">
+                <select class="dt-select" name="sort">
+                    <option value="newest" th:selected="${selectedSort == 'newest'}">Mới nhất</option>
+                    <option value="price_asc" th:selected="${selectedSort == 'price_asc'}">Giá tăng dần</option>
+                    <option value="price_desc" th:selected="${selectedSort == 'price_desc'}">Giá giảm dần</option>
+                    <option value="name_asc" th:selected="${selectedSort == 'name_asc'}">Tên A-Z</option>
+                </select>
+            </div>
+            <button class="dt-btn dt-btn-primary" type="submit">Lọc sản phẩm</button>
+            <a class="dt-btn dt-btn-outline" href="/shop">Đặt lại</a>
+        </form>
+
+        <div th:if="${#lists.isEmpty(products)}" class="dt-card" style="padding:36px;text-align:center;">
+            <p class="dt-muted">Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>
+        </div>
+
+        <div class="dt-grid-3" th:unless="${#lists.isEmpty(products)}">
+            <article class="dt-card" th:each="p : ${products}">
+                <a th:href="@{/shop/products/{id}(id=${p.id})}">
+                    <img class="dt-product-thumb"
+                         th:src="${p.imageUrl != null && !p.imageUrl.isEmpty() ? p.imageUrl : '/images/product-default.svg'}"
+                         th:alt="${p.name}">
+                </a>
+                <div class="dt-card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="dt-muted" style="font-size:0.78rem;" th:text="${p.categoryName != null ? p.categoryName : 'Chưa phân loại'}">Danh mục</span>
+                        <span class="dt-muted" style="font-size:0.76rem;" th:text="'Kho: ' + ${p.stockQuantity != null ? p.stockQuantity : 0}">Kho</span>
+                    </div>
+                    <a th:href="@{/shop/products/{id}(id=${p.id})}" style="font-weight:700;font-size:1.02rem;" th:text="${p.name}">Tên</a>
+                    <p class="dt-muted" style="margin:0;font-size:0.84rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"
+                       th:text="${p.description}">Mô tả</p>
+                    <div class="dt-price" th:text="${#numbers.formatDecimal(p.price, 0, 'POINT', 0, 'COMMA') + ' ₫'}">0 ₫</div>
+                    <div style="display:flex;gap:8px;margin-top:auto;padding-top:10px;">
+                        <button class="dt-btn dt-btn-primary dt-btn-sm" style="flex:1;"
+                                th:attr="onclick=|DanhTech.addToCart(${p.id}, 1)|">Thêm vào giỏ</button>
+                        <a class="dt-btn dt-btn-soft dt-btn-sm" th:href="@{/support(productId=${p.id})}">Hỏi tư vấn</a>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/shell :: footer}"></div>
+</body>
+</html>

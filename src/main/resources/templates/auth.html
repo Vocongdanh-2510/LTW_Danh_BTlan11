@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tài khoản — DanhTech Store</title>
+    <link rel="stylesheet" href="/css/danhtech.css">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+
+<main class="dt-main">
+    <div class="dt-container" style="max-width:480px;">
+        <div class="dt-card" style="padding:28px;">
+            <div style="display:flex;gap:8px;margin-bottom:20px;">
+                <button id="btnTabLogin" class="dt-btn dt-btn-primary" style="flex:1;" onclick="showAuthTab('login')">Đăng nhập</button>
+                <button id="btnTabRegister" class="dt-btn dt-btn-outline" style="flex:1;" onclick="showAuthTab('register')">Đăng ký</button>
+            </div>
+
+            <form id="loginForm" onsubmit="submitLogin(event)" style="display:grid;gap:12px;">
+                <div>
+                    <label class="dt-muted">Tên đăng nhập</label>
+                    <input id="loginUsername" class="dt-input" value="user01" required>
+                </div>
+                <div>
+                    <label class="dt-muted">Mật khẩu</label>
+                    <input id="loginPassword" class="dt-input" type="password" value="123456" required>
+                </div>
+                <button class="dt-btn dt-btn-primary" type="submit">Đăng nhập (Nimbus JWT)</button>
+                <div style="display:flex;gap:8px;margin-top:6px;">
+                    <button type="button" class="dt-btn dt-btn-soft dt-btn-sm" style="flex:1;" onclick="demo('user01','123456')">Nhanh: user01</button>
+                    <button type="button" class="dt-btn dt-btn-outline dt-btn-sm" style="flex:1;" onclick="demo('admin','123456')">Nhanh: admin</button>
+                </div>
+            </form>
+
+            <form id="registerForm" onsubmit="submitRegister(event)" style="display:none;gap:12px;">
+                <div>
+                    <label class="dt-muted">Họ và tên</label>
+                    <input id="regFullName" class="dt-input" placeholder="Võ Công Danh" required>
+                </div>
+                <div>
+                    <label class="dt-muted">Tên đăng nhập</label>
+                    <input id="regUsername" class="dt-input" placeholder="danh24110010" required>
+                </div>
+                <div>
+                    <label class="dt-muted">Email</label>
+                    <input id="regEmail" class="dt-input" type="email" placeholder="24110010@student.hcmute.edu.vn" required>
+                </div>
+                <div>
+                    <label class="dt-muted">Mật khẩu</label>
+                    <input id="regPassword" class="dt-input" type="password" minlength="6" required>
+                </div>
+                <button class="dt-btn dt-btn-primary" type="submit">Tạo tài khoản mới</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/shell :: footer}"></div>
+<script th:inline="javascript">
+    const defaultTab = /*[[${defaultTab}]]*/ "login";
+
+    function showAuthTab(tab) {
+        const isReg = tab === "register";
+        document.getElementById("loginForm").style.display = isReg ? "none" : "grid";
+        document.getElementById("registerForm").style.display = isReg ? "grid" : "none";
+        document.getElementById("btnTabLogin").className = "dt-btn " + (isReg ? "dt-btn-outline" : "dt-btn-primary");
+        document.getElementById("btnTabRegister").className = "dt-btn " + (isReg ? "dt-btn-primary" : "dt-btn-outline");
+    }
+
+    async function submitLogin(e) {
+        e.preventDefault();
+        try {
+            const data = await DanhTech.login(
+                document.getElementById("loginUsername").value.trim(),
+                document.getElementById("loginPassword").value
+            );
+            window.location.href = data?.user?.role === "ROLE_ADMIN" ? "/admin" : "/";
+        } catch (err) {
+            DanhTech.toast(err.message, "error");
+        }
+    }
+
+    async function demo(u, p) {
+        try {
+            const data = await DanhTech.login(u, p);
+            window.location.href = data?.user?.role === "ROLE_ADMIN" ? "/admin" : "/";
+        } catch (err) {
+            DanhTech.toast(err.message, "error");
+        }
+    }
+
+    async function submitRegister(e) {
+        e.preventDefault();
+        try {
+            await DanhTech.register({
+                fullName: document.getElementById("regFullName").value.trim(),
+                username: document.getElementById("regUsername").value.trim(),
+                email: document.getElementById("regEmail").value.trim(),
+                password: document.getElementById("regPassword").value
+            });
+            showAuthTab("login");
+        } catch (err) {
+            DanhTech.toast(err.message, "error");
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => showAuthTab(defaultTab || "login"));
+</script>
+</body>
+</html>

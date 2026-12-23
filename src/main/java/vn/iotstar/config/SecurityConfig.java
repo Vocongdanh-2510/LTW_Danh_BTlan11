@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -51,10 +52,16 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/", "/index.html", "/support", "/support.html",
+                                "/", "/index.html", "/shop/**", "/cart", "/support", "/support.html",
+                                "/admin", "/jwt-lab", "/login", "/register",
                                 "/css/**", "/js/**", "/images/**", "/error",
                                 "/ws/**", "/ws-native/**",
                                 "/api/auth/login", "/api/auth/register", "/api/auth/refresh"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/categories/**",
+                                "/api/products/**",
+                                "/api/media/products/**"
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()

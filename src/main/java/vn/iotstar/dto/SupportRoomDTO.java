@@ -16,10 +16,14 @@ public class SupportRoomDTO {
     private String customerUsername;
     private String customerName;
     private String topic;
+    private Long productId;
+    private String productName;
+    private String productImageUrl;
     private SupportRoom.RoomStatus status;
     private String assignedAgentName;
     private String lastMessage;
     private int unreadCount;
+    private int customerUnreadCount;
     private String createdAt;
     private String updatedAt;
 }

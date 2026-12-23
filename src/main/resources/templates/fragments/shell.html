@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<header class="dt-header" th:fragment="navbar">
+    <div class="dt-container dt-nav">
+        <a class="dt-brand" href="/">
+            <img src="/images/danhtech-logo.svg" alt="DanhTech Logo">
+            <div>
+                DanhTech Store
+                <small>Võ Công Danh · 24110010 · LTWs11</small>
+            </div>
+        </a>
+
+        <nav class="dt-links">
+            <a class="dt-link" th:classappend="${activeNav == 'home'} ? ' active'" href="/">Trang chủ</a>
+            <a class="dt-link" th:classappend="${activeNav == 'shop'} ? ' active'" href="/shop">Sản phẩm</a>
+            <a class="dt-link" th:classappend="${activeNav == 'cart'} ? ' active'" href="/cart">
+                Giỏ hàng <span id="dtCartBadge" class="dt-badge hidden">0</span>
+            </a>
+            <a class="dt-link" th:classappend="${activeNav == 'support'} ? ' active'" href="/support">
+                Hỗ trợ trực tuyến <span id="dtSupportBadge" class="dt-badge hidden">0</span>
+            </a>
+            <a id="dtNavAdmin" class="dt-link" style="display:none;" th:classappend="${activeNav == 'admin'} ? ' active'" href="/admin">Quản trị</a>
+            <a class="dt-link" th:classappend="${activeNav == 'jwt-lab'} ? ' active'" href="/jwt-lab">JWT Lab</a>
+        </nav>
+
+        <div id="dtUserArea" class="dt-user-box">
+            <a class="dt-btn dt-btn-outline dt-btn-sm" href="/login">Đăng nhập</a>
+            <a class="dt-btn dt-btn-primary dt-btn-sm" href="/register">Đăng ký</a>
+        </div>
+    </div>
+</header>
+
+<th:block th:fragment="footer">
+    <footer class="dt-footer">
+        <div class="dt-container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div>
+                <strong style="color:#fff;">DanhTech Store</strong> — Ứng dụng Cửa hàng Công nghệ &amp; Chat Hỗ trợ Khách hàng Realtime (Spring Boot 4 + Nimbus JWT + WebSocket STOMP).
+            </div>
+            <div>Sinh viên thực hiện: <strong style="color:#5eead4;">Võ Công Danh — MSSV: 24110010</strong></div>
+        </div>
+    </footer>
+
+    <div id="dtLightbox" class="dt-lightbox" role="dialog" aria-modal="true">
+        <img id="dtLightboxImg" src="" alt="Xem ảnh phóng to">
+    </div>
+    <script src="/js/danhtech-core.js"></script>
+</th:block>
+
+</body>
+</html>

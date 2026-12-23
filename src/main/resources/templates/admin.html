@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản trị hệ thống — DanhTech Store</title>
+    <link rel="stylesheet" href="/css/danhtech.css">
+</head>
+<body>
+<div th:replace="~{fragments/shell :: navbar}"></div>
+
+<main class="dt-main">
+    <div class="dt-container">
+        <div class="dt-section-head" style="margin-top:0;">
+            <div>
+                <h2 style="font-size:1.6rem;">Khu vực Quản trị DanhTech</h2>
+                <p class="dt-muted" style="margin:4px 0 0;">Quản lý danh mục, sản phẩm (kèm tải ảnh) và hàng đợi hỗ trợ khách hàng.</p>
+            </div>
+        </div>
+
+        <div id="adminAuthGate" class="dt-card" style="padding:36px;text-align:center;display:none;">
+            <h3>Yêu cầu quyền Quản trị viên (ROLE_ADMIN)</h3>
+            <p class="dt-muted">Vui lòng đăng nhập bằng tài khoản ADMIN để truy cập trang quản trị.</p>
+            <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;">
+                <button class="dt-btn dt-btn-primary" onclick="AdminConsole.loginAsAdmin()">Đăng nhập nhanh ADMIN (admin / 123456)</button>
+                <a class="dt-btn dt-btn-outline" href="/login">Tới trang đăng nhập</a>
+            </div>
+        </div>
+
+        <div id="adminPanel" style="display:none;">
+            <div class="dt-grid-4" style="margin-bottom:24px;">
+                <div class="dt-card"><div class="dt-card-body"><span class="dt-muted">Danh mục</span><strong id="statCategories" style="font-size:1.7rem;">0</strong></div></div>
+                <div class="dt-card"><div class="dt-card-body"><span class="dt-muted">Sản phẩm</span><strong id="statProducts" style="font-size:1.7rem;">0</strong></div></div>
+                <div class="dt-card"><div class="dt-card-body"><span class="dt-muted">Phòng chờ tiếp nhận</span><strong id="statWaiting" style="font-size:1.7rem;color:var(--dt-warning);">0</strong></div></div>
+                <div class="dt-card"><div class="dt-card-body"><span class="dt-muted">Tin nhắn chưa đọc</span><strong id="statUnread" style="font-size:1.7rem;color:var(--dt-danger);">0</strong></div></div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;">
+                <button class="dt-btn dt-btn-primary admin-tab-btn" data-tab="support" onclick="AdminConsole.switchTab('support')">Hàng đợi Hỗ trợ</button>
+                <button class="dt-btn dt-btn-outline admin-tab-btn" data-tab="products" onclick="AdminConsole.switchTab('products')">Quản lý Sản phẩm</button>
+                <button class="dt-btn dt-btn-outline admin-tab-btn" data-tab="categories" onclick="AdminConsole.switchTab('categories')">Quản lý Danh mục</button>
+            </div>
+
+            <section id="tab-support" class="admin-tab-pane dt-card" style="padding:20px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+                    <h3 style="margin:0;">Hàng đợi yêu cầu hỗ trợ</h3>
+                    <div style="display:flex;gap:8px;">
+                        <select id="adminQueueFilter" class="dt-select" style="width:190px;" onchange="AdminConsole.loadSupportQueue()">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="WAITING">Chờ tiếp nhận</option>
+                            <option value="ACTIVE">Đang xử lý</option>
+                            <option value="WAITING_CUSTOMER">Chờ khách phản hồi</option>
+                            <option value="RESOLVED">Đã giải quyết</option>
+                            <option value="CLOSED">Đã đóng</option>
+                        </select>
+                        <a class="dt-btn dt-btn-soft dt-btn-sm" href="/support">Mở giao diện Chat</a>
+                    </div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="dt-table">
+                        <thead>
+                        <tr><th>Mã phòng</th><th>Khách hàng</th><th>Chủ đề / Sản phẩm</th><th>Trạng thái</th><th>Chưa đọc</th><th>Thao tác</th></tr>
+                        </thead>
+                        <tbody id="adminSupportRows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="tab-products" class="admin-tab-pane dt-card" style="padding:20px;display:none;">
+                <h3 style="margin:0 0 14px;">Thêm sản phẩm mới</h3>
+                <form onsubmit="AdminConsole.createProduct(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:22px;">
+                    <input id="prodName" class="dt-input" placeholder="Tên sản phẩm *" required>
+                    <input id="prodSku" class="dt-input" placeholder="Mã SKU (vd: DT-001)">
+                    <input id="prodPrice" class="dt-input" type="number" min="0" step="1000" placeholder="Giá bán (VNĐ) *" required>
+                    <input id="prodStock" class="dt-input" type="number" min="0" value="10" placeholder="Tồn kho">
+                    <select id="prodCategoryId" class="dt-select"></select>
+                    <input id="prodImageFile" class="dt-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+                    <input id="prodDesc" class="dt-input" style="grid-column:1/-1;" placeholder="Mô tả chi tiết sản phẩm">
+                    <div><button class="dt-btn dt-btn-primary" type="submit">+ Lưu sản phẩm</button></div>
+                </form>
+
+                <div style="overflow-x:auto;">
+                    <table class="dt-table">
+                        <thead><tr><th>ID</th><th>Sản phẩm</th><th>Danh mục</th><th>Giá</th><th>Kho</th><th></th></tr></thead>
+                        <tbody id="adminProductRows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="tab-categories" class="admin-tab-pane dt-card" style="padding:20px;display:none;">
+                <h3 style="margin:0 0 14px;">Thêm danh mục mới</h3>
+                <form onsubmit="AdminConsole.createCategory(event)" style="display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:10px;margin-bottom:20px;">
+                    <input id="catName" class="dt-input" placeholder="Tên danh mục *" required>
+                    <input id="catIcon" class="dt-input" placeholder="Icon (vd: 📱)">
+                    <input id="catDesc" class="dt-input" placeholder="Mô tả ngắn">
+                    <button class="dt-btn dt-btn-primary" type="submit">+ Thêm</button>
+                </form>
+                <div style="overflow-x:auto;">
+                    <table class="dt-table">
+                        <thead><tr><th>ID</th><th>Tên danh mục</th><th>Slug</th><th>Số SP</th><th></th></tr></thead>
+                        <tbody id="adminCategoryRows"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/shell :: footer}"></div>
+<script src="/js/admin-console.js"></script>
+</body>
+</html>

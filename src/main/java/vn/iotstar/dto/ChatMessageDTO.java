@@ -17,6 +17,9 @@ public class ChatMessageDTO {
     private String senderName;
     private ChatMessage.SenderRole senderRole;
     private String content;
+    private String attachmentUrl;
+    private String attachmentName;
+    private String attachmentMimeType;
     private String topic;
     private ChatMessage.MessageType type;
     private String timestamp;

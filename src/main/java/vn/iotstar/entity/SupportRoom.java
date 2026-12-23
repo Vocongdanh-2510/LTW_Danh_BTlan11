@@ -19,6 +19,8 @@ public class SupportRoom {
     public enum RoomStatus {
         WAITING,
         ACTIVE,
+        WAITING_CUSTOMER,
+        RESOLVED,
         CLOSED
     }
 
@@ -33,14 +35,18 @@ public class SupportRoom {
     @JoinColumn(name = "customer_id")
     private User customer;
 
-    @Column(name = "customer_name", nullable = false, length = 120)
+    @Column(name = "customer_name", nullable = false, columnDefinition = "nvarchar(120)")
     private String customerName;
 
-    @Column(name = "topic", nullable = false, length = 150)
+    @Column(name = "topic", nullable = false, columnDefinition = "nvarchar(200)")
     private String topic;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id")
+    private Product product;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 30)
     @Builder.Default
     private RoomStatus status = RoomStatus.WAITING;
 
@@ -48,15 +54,19 @@ public class SupportRoom {
     @JoinColumn(name = "assigned_agent_id")
     private User assignedAgent;
 
-    @Column(name = "assigned_agent_name", length = 120)
+    @Column(name = "assigned_agent_name", columnDefinition = "nvarchar(120)")
     private String assignedAgentName;
 
-    @Column(name = "last_message", length = 500)
+    @Column(name = "last_message", columnDefinition = "nvarchar(500)")
     private String lastMessage;
 
     @Column(name = "unread_count", nullable = false)
     @Builder.Default
     private int unreadCount = 0;
+
+    @Column(name = "customer_unread_count")
+    @Builder.Default
+    private Integer customerUnreadCount = 0;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -65,4 +75,8 @@ public class SupportRoom {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    public int safeCustomerUnread() {
+        return customerUnreadCount != null ? customerUnreadCount : 0;
+    }
 }
