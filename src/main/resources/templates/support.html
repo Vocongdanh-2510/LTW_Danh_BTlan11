@@ -79,6 +79,12 @@
 
             <div class="mt">
                 <h3>Danh sách phiên hỗ trợ (<span id="roomCount">0</span>)</h3>
+                <div class="tabs" style="margin:8px 0;">
+                    <button class="tab active" onclick="setFilter('ALL', this)">Tất cả</button>
+                    <button class="tab" onclick="setFilter('WAITING', this)">Chờ</button>
+                    <button class="tab" onclick="setFilter('ACTIVE', this)">Đang chat</button>
+                    <button class="tab" onclick="setFilter('CLOSED', this)">Đã đóng</button>
+                </div>
                 <div id="roomList" class="room-list">
                     <p class="hint">Đăng nhập để tải danh sách phiên hỗ trợ...</p>
                 </div>
@@ -101,6 +107,12 @@
             <div id="messageList" class="chat-messages"></div>
             <div id="typingLine" class="typing-line"></div>
 
+            <div id="quickReplies" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Xin chào anh/chị, em có thể hỗ trợ gì cho mình ạ?')">Chào khách</button>
+                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Anh/chị vui lòng cung cấp mã đơn hàng để em kiểm tra ngay nhé.')">Hỏi mã đơn</button>
+                <button type="button" class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="useQuickReply('Yêu cầu của anh/chị đã được xử lý xong. Cảm ơn anh/chị!')">Hoàn tất</button>
+            </div>
+
             <form class="chat-form" onsubmit="sendChatMessage(event)">
                 <input id="messageInput" placeholder="Nhập tin nhắn hỗ trợ..." autocomplete="off" disabled required>
                 <button id="sendBtn" class="btn primary" type="submit" disabled>Gửi</button>
@@ -113,10 +125,12 @@
     let stompClient = null;
     let currentUser = null; // { username, fullName, role }
     let rooms = [];
+    let currentFilter = 'ALL';
     let selectedRoomCode = null;
     let roomSub = null;
     let typingTimer = null;
     let lastTypingSent = 0;
+    const joinedByAgent = new Set();
 
     function getAccessToken() {
         return localStorage.getItem('accessToken') || '';
@@ -168,6 +182,7 @@
         document.getElementById('userStatusText').innerHTML =
             `<b>${escapeHtml(currentUser.fullName)}</b> (${escapeHtml(currentUser.username)}) — <i>${roleLabel}</i>`;
         document.getElementById('newRoomBox').style.display = isSupportAgent() ? 'none' : 'block';
+        document.getElementById('quickReplies').classList.toggle('hidden', !isSupportAgent());
         return true;
     }
 
@@ -212,15 +227,30 @@
         renderRooms();
     }
 
+    function setFilter(status, btn) {
+        currentFilter = status;
+        document.querySelectorAll('.tabs .tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderRooms();
+    }
+
+    function useQuickReply(text) {
+        const input = document.getElementById('messageInput');
+        if (input.disabled) return;
+        input.value = text;
+        input.focus();
+    }
+
     function renderRooms() {
         const listEl = document.getElementById('roomList');
+        const filtered = currentFilter === 'ALL' ? rooms : rooms.filter(r => r.status === currentFilter);
         document.getElementById('roomCount').textContent = rooms.length;
-        if (rooms.length === 0) {
+        if (filtered.length === 0) {
             listEl.innerHTML = '<p class="hint">Chưa có phiên hỗ trợ nào.</p>';
             return;
         }
         listEl.innerHTML = '';
-        rooms.forEach(room => {
+        filtered.forEach(room => {
             const div = document.createElement('div');
             div.className = 'room-item' + (room.roomCode === selectedRoomCode ? ' active' : '');
             const unread = isSupportAgent() && room.unreadCount > 0
@@ -300,7 +330,10 @@
             roomSub = stompClient.subscribe(`/topic/rooms.${roomCode}`, frame => {
                 appendMessage(JSON.parse(frame.body));
             });
-            if (sendJoin) {
+            const roomObj = rooms.find(r => r.roomCode === roomCode);
+            const shouldAgentJoin = isSupportAgent() && roomObj && roomObj.status === 'WAITING' && !joinedByAgent.has(roomCode);
+            if (sendJoin || shouldAgentJoin) {
+                if (shouldAgentJoin) joinedByAgent.add(roomCode);
                 stompClient.publish({
                     destination: `/app/chat.join/${roomCode}`,
                     body: JSON.stringify({
